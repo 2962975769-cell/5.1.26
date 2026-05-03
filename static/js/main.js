@@ -7,22 +7,52 @@ function formatNumber(num) {
 
 // 格式化日期
 function formatDate(date) {
-    if (!(date instanceof Date)) {
-        date = new Date(date);
+    let d = date;
+    if (!(d instanceof Date)) {
+        d = new Date(date);
     }
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
+    if (isNaN(d.getTime())) {
+        console.warn('formatDate: 无效的日期参数:', date);
+        return '';
+    }
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
 }
 
+// 通知管理器：处理多个通知的层叠布局
+const notificationManager = {
+    notifications: [],
+    baseTop: 20,
+    spacing: 15,
+    
+    add(notification) {
+        this.notifications.push(notification);
+        this.updatePositions();
+    },
+    
+    remove(notification) {
+        const index = this.notifications.indexOf(notification);
+        if (index > -1) {
+            this.notifications.splice(index, 1);
+            this.updatePositions();
+        }
+    },
+    
+    updatePositions() {
+        this.notifications.forEach((notification, index) => {
+            const top = this.baseTop + index * (notification.offsetHeight + this.spacing);
+            notification.style.top = `${top}px`;
+        });
+    }
+};
+
 // 显示通知
 function showNotification(message, type = 'info') {
-    // 创建通知元素
     const notification = document.createElement('div');
     notification.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
     notification.style.cssText = `
-        top: 20px;
         right: 20px;
         z-index: 9999;
         min-width: 300px;
@@ -36,6 +66,15 @@ function showNotification(message, type = 'info') {
     
     document.body.appendChild(notification);
     
+    notificationManager.add(notification);
+    
+    // 移除通知时更新布局
+    const originalRemove = notification.remove.bind(notification);
+    notification.remove = function() {
+        notificationManager.remove(notification);
+        originalRemove();
+    };
+    
     // 3秒后自动关闭
     setTimeout(() => {
         if (notification.parentNode) {
@@ -48,12 +87,12 @@ function showNotification(message, type = 'info') {
 // 确认对话框
 function confirmDialog(message) {
     return new Promise((resolve) => {
-        // 创建遮罩层
+        const originalOverflow = document.body.style.overflow;
+        
         const overlay = document.createElement('div');
         overlay.className = 'modal-backdrop fade show';
         overlay.style.zIndex = '1050';
         
-        // 创建对话框
         const dialog = document.createElement('div');
         dialog.className = 'modal fade show';
         dialog.style.display = 'block';
@@ -78,14 +117,13 @@ function confirmDialog(message) {
         document.body.appendChild(dialog);
         document.body.style.overflow = 'hidden';
         
-        // 处理按钮点击
         const cancelBtn = dialog.querySelector('#confirm-cancel');
         const okBtn = dialog.querySelector('#confirm-ok');
         
         function cleanUp() {
-            document.body.removeChild(overlay);
-            document.body.removeChild(dialog);
-            document.body.style.overflow = '';
+            if (overlay.parentNode) document.body.removeChild(overlay);
+            if (dialog.parentNode) document.body.removeChild(dialog);
+            document.body.style.overflow = originalOverflow;
         }
         
         cancelBtn.addEventListener('click', () => {
@@ -98,51 +136,73 @@ function confirmDialog(message) {
             resolve(true);
         });
         
-        // 点击遮罩层关闭
         overlay.addEventListener('click', () => {
             cleanUp();
             resolve(false);
         });
+        
+        document.addEventListener('keydown', function onEscape(e) {
+            if (e.key === 'Escape') {
+                document.removeEventListener('keydown', onEscape);
+                cleanUp();
+                resolve(false);
+            }
+        });
     });
 }
 
-// 防抖函数
-function debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-        const later = () => {
-            clearTimeout(timeout);
-            func(...args);
-        };
-        clearTimeout(timeout);
-        timeout = setTimeout(later, wait);
-    };
-}
-
-// 节流函数
-function throttle(func, limit) {
-    let inThrottle;
-    return function(...args) {
-        if (!inThrottle) {
-            func.apply(this, args);
-            inThrottle = true;
-            setTimeout(() => inThrottle = false, limit);
-        }
-    };
-}
-
-// 深拷贝对象
-function deepClone(obj) {
+// 深拷贝对象（支持循环引用、Map、Set、RegExp等类型）
+function deepClone(obj, visited = new WeakMap()) {
     if (obj === null || typeof obj !== 'object') return obj;
-    if (obj instanceof Date) return new Date(obj.getTime());
-    if (obj instanceof Array) return obj.map(item => deepClone(item));
+    
+    if (visited.has(obj)) {
+        return visited.get(obj);
+    }
+    
+    if (obj instanceof Date) {
+        return new Date(obj.getTime());
+    }
+    
+    if (obj instanceof RegExp) {
+        return new RegExp(obj.source, obj.flags);
+    }
+    
+    if (obj instanceof Map) {
+        const clonedMap = new Map();
+        visited.set(obj, clonedMap);
+        obj.forEach((value, key) => {
+            clonedMap.set(deepClone(key, visited), deepClone(value, visited));
+        });
+        return clonedMap;
+    }
+    
+    if (obj instanceof Set) {
+        const clonedSet = new Set();
+        visited.set(obj, clonedSet);
+        obj.forEach(value => {
+            clonedSet.add(deepClone(value, visited));
+        });
+        return clonedSet;
+    }
+    
+    if (obj instanceof Array) {
+        const clonedArr = [];
+        visited.set(obj, clonedArr);
+        obj.forEach((item, index) => {
+            clonedArr[index] = deepClone(item, visited);
+        });
+        return clonedArr;
+    }
+    
     if (obj instanceof Object) {
         const clonedObj = {};
+        visited.set(obj, clonedObj);
         Object.keys(obj).forEach(key => {
-            clonedObj[key] = deepClone(obj[key]);
+            clonedObj[key] = deepClone(obj[key], visited);
         });
         return clonedObj;
     }
+    
     return obj;
 }
 
@@ -167,7 +227,14 @@ function setStorage(key, value) {
 function getStorage(key, defaultValue = null) {
     try {
         const value = localStorage.getItem(key);
-        return value ? JSON.parse(value) : defaultValue;
+        if (value === null) {
+            return defaultValue;
+        }
+        const parsed = JSON.parse(value);
+        if (parsed === undefined || parsed === null) {
+            return defaultValue;
+        }
+        return parsed;
     } catch (e) {
         console.error('读取失败:', e);
         return defaultValue;
@@ -185,9 +252,23 @@ function removeStorage(key) {
     }
 }
 
-// 检查是否为移动端
+// 检查是否为移动端（包含 iPadOS、Android 平板等设备）
 function isMobile() {
-    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+    
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent)) {
+        return true;
+    }
+    
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+        return true;
+    }
+    
+    if (/tablet|ipad|playbook|silk/i.test(userAgent.toLowerCase())) {
+        return true;
+    }
+    
+    return false;
 }
 
 // 检查是否为暗色模式
