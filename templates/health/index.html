@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+
+{% block title %}健康日志 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="mb-0">
+                <i class="bi bi-activity"></i> 健康日志
+            </h1>
+            <p class="text-muted">追踪您的步数、饮水和睡眠情况</p>
+        </div>
+    </div>
+    
+    <!-- 今日健康数据录入 -->
+    <div class="row mb-4">
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-person-walking"></i> 步数
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="steps-display mb-3">
+                        <div class="display-4 text-primary" id="steps-value">
+                            {{ today_log.steps if today_log else 0 }}
+                        </div>
+                        <div class="text-muted">步</div>
+                    </div>
+                    
+                    <div class="progress mb-3">
+                        {% set steps_percent = ((today_log.steps if today_log else 0) / user.steps_goal * 100) if user.steps_goal > 0 else 0 %}
+                        <div class="progress-bar bg-primary" id="steps-progress" style="width: {{ steps_percent|round(1) }}%">
+                            {{ steps_percent|round(1) }}%
+                        </div>
+                    </div>
+                    
+                    <div class="text-muted small mb-3">
+                        目标: {{ user.steps_goal }} 步
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <div class="btn-group">
+                            <button class="btn btn-outline-primary" onclick="addSteps(100)">+100</button>
+                            <button class="btn btn-outline-primary" onclick="addSteps(500)">+500</button>
+                            <button class="btn btn-outline-primary" onclick="addSteps(1000)">+1000</button>
+                        </div>
+                        <form method="POST" action="{{ url_for('health.log') }}">
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="steps" placeholder="手动输入步数">
+                                <button class="btn btn-primary" type="submit">更新</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-droplet"></i> 饮水
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="water-display mb-3">
+                        <div class="display-4 text-info" id="water-value">
+                            {{ today_log.water if today_log else 0 }}
+                        </div>
+                        <div class="text-muted">毫升</div>
+                    </div>
+                    
+                    <div class="progress mb-3">
+                        {% set water_percent = ((today_log.water if today_log else 0) / user.water_goal * 100) if user.water_goal > 0 else 0 %}
+                        <div class="progress-bar bg-info" id="water-progress" style="width: {{ water_percent|round(1) }}%">
+                            {{ water_percent|round(1) }}%
+                        </div>
+                    </div>
+                    
+                    <div class="text-muted small mb-3">
+                        目标: {{ user.water_goal }} 毫升 (约8杯)
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <div class="btn-group">
+                            <button class="btn btn-outline-info" onclick="addWater(100)">+100ml</button>
+                            <button class="btn btn-outline-info" onclick="addWater(250)">+250ml</button>
+                            <button class="btn btn-outline-info" onclick="addWater(500)">+500ml</button>
+                        </div>
+                        <form method="POST" action="{{ url_for('health.log') }}">
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="water" placeholder="手动输入毫升">
+                                <button class="btn btn-info text-white" type="submit">更新</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-purple text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-moon-stars"></i> 睡眠
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('health.log') }}">
+                        <div class="mb-3">
+                            <label class="form-label">昨晚睡眠时长 (小时)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" name="sleep_hours" step="0.5" 
+                                       value="{{ today_log.sleep_hours if today_log else '' }}"
+                                       min="0" max="24" placeholder="如: 7.5">
+                                <span class="input-group-text">小时</span>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">睡眠质量</label>
+                            <div class="d-flex justify-content-between">
+                                {% for i in range(1, 6) %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="sleep_quality" 
+                                           id="sleep{{ i }}" value="{{ i }}"
+                                           {% if today_log and today_log.sleep_quality == i %}checked{% endif %}
+                                           {% if not today_log and i == 3 %}checked{% endif %}>
+                                    <label class="form-check-label" for="sleep{{ i }}">
+                                        {% if i == 1 %}很差{% elif i == 2 %}不好{% elif i == 3 %}一般{% elif i == 4 %}好{% else %}很好{% endif %}
+                                    </label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-purple text-white">
+                                <i class="bi bi-save"></i> 保存睡眠数据
+                            </button>
+                        </div>
+                    </form>
+                    
+                    {% if today_log and today_log.sleep_hours > 0 %}
+                    <div class="mt-4 p-3 bg-light rounded">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small">昨晚睡眠</div>
+                                <div class="h5 mb-0">{{ today_log.sleep_hours }} 小时</div>
+                            </div>
+                            <div>
+                                <div class="text-muted small">质量</div>
+                                <div class="h5 mb-0">
+                                    {% for i in range(5) %}
+                                    <i class="bi bi-star{% if i < today_log.sleep_quality %}-fill text-warning{% else %} text-muted{% endif %}"></i>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 健康趋势图 -->
+    <div class="row mb-4">
+        <div class="col-xl-8 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> 最近7天健康趋势
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="healthTrendChart" style="height: 300px;"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-clipboard-data"></i> 本周统计
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% set total_steps = last_7_days|sum(attribute='steps') %}
+                    {% set total_water = last_7_days|sum(attribute='water') %}
+                    {% set avg_sleep = last_7_days|map(attribute='sleep')|list %}
+                    {% set avg_sleep = avg_sleep|sum / avg_sleep|length if avg_sleep|length > 0 else 0 %}
+                    
+                    <div class="stat-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small">总步数</div>
+                                <div class="h4 text-primary mb-0">{{ "{:,}".format(total_steps) }}</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="text-muted small">日均</div>
+                                <div class="h5 mb-0">{{ "{:,}".format(total_steps // 7 if 7 > 0 else 0) }}</div>
+                            </div>
+                        </div>
+                        <div class="progress mt-2">
+                            {% set steps_goal_weekly = user.steps_goal * 7 %}
+                            {% set steps_weekly_percent = (total_steps / steps_goal_weekly * 100) if steps_goal_weekly > 0 else 0 %}
+                            <div class="progress-bar bg-primary" style="width: {{ steps_weekly_percent|round(1) }}%">
+                                {{ steps_weekly_percent|round(1) }}%
+                            </div>
+                        </div>
+                        <small class="text-muted">目标: {{ "{:,}".format(steps_goal_weekly) }} 步/周</small>
+                    </div>
+                    
+                    <div class="stat-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small">总饮水量</div>
+                                <div class="h4 text-info mb-0">{{ "{:,}".format(total_water) }}ml</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="text-muted small">日均</div>
+                                <div class="h5 mb-0">{{ "{:,}".format(total_water // 7 if 7 > 0 else 0) }}ml</div>
+                            </div>
+                        </div>
+                        <div class="progress mt-2">
+                            {% set water_goal_weekly = user.water_goal * 7 %}
+                            {% set water_weekly_percent = (total_water / water_goal_weekly * 100) if water_goal_weekly > 0 else 0 %}
+                            <div class="progress-bar bg-info" style="width: {{ water_weekly_percent|round(1) }}%">
+                                {{ water_weekly_percent|round(1) }}%
+                            </div>
+                        </div>
+                        <small class="text-muted">目标: {{ "{:,}".format(water_goal_weekly) }}ml/周</small>
+                    </div>
+                    
+                    <div class="stat-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="text-muted small">平均睡眠</div>
+                                <div class="h4 text-purple mb-0">{{ avg_sleep|round(1) }}h</div>
+                            </div>
+                            <div class="text-end">
+                                <div class="text-muted small">目标</div>
+                                <div class="h5 mb-0">{{ user.sleep_goal }}h</div>
+                            </div>
+                        </div>
+                        <div class="progress mt-2">
+                            {% set sleep_percent = (avg_sleep / user.sleep_goal * 100) if user.sleep_goal > 0 else 0 %}
+                            <div class="progress-bar bg-purple" style="width: {{ sleep_percent|round(1) }}%">
+                                {{ sleep_percent|round(1) }}%
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 增加步数
+    function addSteps(amount) {
+        fetch('/health/update-steps', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `increment=${amount}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('steps-value').textContent = data.steps.toLocaleString();
+                document.getElementById('steps-progress').style.width = data.percentage + '%';
+                document.getElementById('steps-progress').textContent = data.percentage + '%';
+            }
+        });
+    }
+    
+    // 增加饮水
+    function addWater(amount) {
+        fetch('/health/update-water', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `increment=${amount}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('water-value').textContent = data.water.toLocaleString();
+                document.getElementById('water-progress').style.width = data.percentage + '%';
+                document.getElementById('water-progress').textContent = data.percentage + '%';
+            }
+        });
+    }
+    
+    // 渲染健康趋势图
+    function renderHealthTrendChart() {
+        const ctx = document.getElementById('healthTrendChart').getContext('2d');
+        const labels = {{ last_7_days|map(attribute='date')|list|tojson }};
+        const stepsData = {{ last_7_days|map(attribute='steps')|list|tojson }};
+        const waterData = {{ last_7_days|map(attribute='water')|list|tojson }};
+        const sleepData = {{ last_7_days|map(attribute='sleep')|list|tojson }};
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: '步数',
+                        data: stepsData,
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        tension: 0.4,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: '饮水 (ml)',
+                        data: waterData,
+                        borderColor: '#0dcaf0',
+                        backgroundColor: 'rgba(13, 202, 240, 0.1)',
+                        tension: 0.4,
+                        yAxisID: 'y1'
+                    },
+                    {
+                        label: '睡眠 (h)',
+                        data: sleepData,
+                        borderColor: '#6f42c1',
+                        backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                        tension: 0.4,
+                        yAxisID: 'y2'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: 'index',
+                    intersect: false
+                },
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: {
+                            display: true,
+                            text: '步数'
+                        }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        title: {
+                            display: true,
+                            text: '饮水 (ml)'
+                        },
+                        grid: {
+                            drawOnChartArea: false
+                        }
+                    },
+                    y2: {
+                        type: 'linear',
+                        display: false,
+                        min: 0,
+                        max: 12
+                    }
+                }
+            }
+        });
+    }
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        renderHealthTrendChart();
+    });
+</script>
+{% endblock %}

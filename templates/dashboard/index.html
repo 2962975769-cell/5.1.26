@@ -1,0 +1,407 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="mb-0">
+                <i class="bi bi-speedometer2"></i> 仪表盘
+            </h1>
+            <p class="text-muted">今日是 {{ today.strftime('%Y年%m月%d日') if today else '' }}</p>
+        </div>
+    </div>
+    
+    <!-- 生活平衡指数 -->
+    <div class="row mb-4">
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-heart-pulse"></i> 生活平衡指数
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="balance-score mb-3">
+                        <div class="score-circle">
+                            <span class="score-value">{{ balance_data.total_score }}</span>
+                            <span class="score-label">分</span>
+                        </div>
+                    </div>
+                    <div class="alert alert-{{ 'success' if balance_data.status == 'good' or balance_data.status == 'excellent' else 'warning' if balance_data.status == 'fair' else 'danger' }}">
+                        <strong>{{ balance_data.status_text }}</strong>
+                    </div>
+                    <div class="row text-center mt-4">
+                        <div class="col-6">
+                            <div class="small text-muted">健康分</div>
+                            <div class="h5 text-primary">{{ balance_data.health_score }}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="small text-muted">情绪分</div>
+                            <div class="h5 text-success">{{ balance_data.emotion_score }}</div>
+                        </div>
+                        <div class="col-6 mt-3">
+                            <div class="small text-muted">任务分</div>
+                            <div class="h5 text-info">{{ balance_data.task_score }}</div>
+                        </div>
+                        <div class="col-6 mt-3">
+                            <div class="small text-muted">睡眠分</div>
+                            <div class="h5 text-purple">{{ balance_data.sleep_score }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 今日健康概览 -->
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-info text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-activity"></i> 今日健康概览
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if today_health %}
+                    <div class="progress-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span><i class="bi bi-person-walking text-primary"></i> 步数</span>
+                            <span class="fw-bold">{{ today_health.steps }} / {{ user.steps_goal }}</span>
+                        </div>
+                        <div class="progress">
+                            {% set steps_percent = (today_health.steps / user.steps_goal * 100) if user.steps_goal > 0 else 0 %}
+                            <div class="progress-bar bg-primary" style="width: {{ steps_percent|round(1) }}%">
+                                {{ steps_percent|round(1) }}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span><i class="bi bi-droplet text-info"></i> 饮水</span>
+                            <span class="fw-bold">{{ today_health.water }}ml / {{ user.water_goal }}ml</span>
+                        </div>
+                        <div class="progress">
+                            {% set water_percent = (today_health.water / user.water_goal * 100) if user.water_goal > 0 else 0 %}
+                            <div class="progress-bar bg-info" style="width: {{ water_percent|round(1) }}%">
+                                {{ water_percent|round(1) }}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-item mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span><i class="bi bi-moon-stars text-purple"></i> 睡眠</span>
+                            <span class="fw-bold">{{ today_health.sleep_hours }}h / {{ user.sleep_goal }}h</span>
+                        </div>
+                        <div class="progress">
+                            {% set sleep_percent = (today_health.sleep_hours / user.sleep_goal * 100) if user.sleep_goal > 0 else 0 %}
+                            <div class="progress-bar bg-purple" style="width: {{ sleep_percent|round(1) }}%">
+                                {{ sleep_percent|round(1) }}%
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-clipboard2-x display-4 text-muted"></i>
+                        <p class="text-muted mt-3">今日尚未记录健康数据</p>
+                        <a href="{{ url_for('health.index') }}" class="btn btn-outline-primary">
+                            <i class="bi bi-plus-circle"></i> 立即记录
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 今日情绪 -->
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-emoji-smile"></i> 今日情绪状态
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if today_emotion %}
+                    <div class="text-center mb-4">
+                        <div class="emoji-display mb-2">
+                            {% if today_emotion.mood >= 4 %}
+                            <i class="bi bi-emoji-grin text-success" style="font-size: 4rem;"></i>
+                            {% elif today_emotion.mood >= 3 %}
+                            <i class="bi bi-emoji-smile text-warning" style="font-size: 4rem;"></i>
+                            {% elif today_emotion.mood >= 2 %}
+                            <i class="bi bi-emoji-neutral text-secondary" style="font-size: 4rem;"></i>
+                            {% else %}
+                            <i class="bi bi-emoji-frown text-danger" style="font-size: 4rem;"></i>
+                            {% endif %}
+                        </div>
+                        <div class="h4">
+                            {% if today_emotion.mood >= 4 %}
+                            <span class="text-success">心情很好</span>
+                            {% elif today_emotion.mood >= 3 %}
+                            <span class="text-warning">心情不错</span>
+                            {% elif today_emotion.mood >= 2 %}
+                            <span class="text-secondary">心情一般</span>
+                            {% else %}
+                            <span class="text-danger">心情较差</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <div class="small text-muted">精力</div>
+                            <div class="h5 text-primary">
+                                {% for i in range(5) %}
+                                <i class="bi bi-lightning-charge{% if i < today_emotion.energy %}-fill text-warning{% else %} text-muted{% endif %}"></i>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="small text-muted">压力</div>
+                            <div class="h5">
+                                {% for i in range(5) %}
+                                <i class="bi bi-exclamation-circle{% if i < today_emotion.stress %}-fill text-danger{% else %} text-muted{% endif %}"></i>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if today_emotion.note %}
+                    <div class="mt-4">
+                        <div class="small text-muted">备注</div>
+                        <p class="mb-0">{{ today_emotion.note }}</p>
+                    </div>
+                    {% endif %}
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-question-circle display-4 text-muted"></i>
+                        <p class="text-muted mt-3">今日尚未记录情绪状态</p>
+                        <a href="{{ url_for('emotion.index') }}" class="btn btn-outline-success">
+                            <i class="bi bi-plus-circle"></i> 立即记录
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 个性化建议 -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-gradient-warning">
+                    <h5 class="mb-0">
+                        <i class="bi bi-lightbulb"></i> 个性化建议
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div id="recommendations-container">
+                        <div class="text-center py-3">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">加载中...</span>
+                            </div>
+                            <p class="text-muted mt-2">正在为您生成个性化建议...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 任务概览和趋势图 -->
+    <div class="row">
+        <!-- 任务看板概览 -->
+        <div class="col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-kanban"></i> 任务概览
+                    </h5>
+                    <a href="{{ url_for('tasks.index') }}" class="btn btn-sm btn-outline-primary">
+                        查看全部
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if pending_tasks or in_progress_tasks %}
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-warning">
+                                <div class="card-header bg-warning text-white py-2">
+                                    <i class="bi bi-hourglass-split"></i> 待办 ({{ pending_tasks|length }})
+                                </div>
+                                <div class="card-body p-2" style="max-height: 200px; overflow-y: auto;">
+                                    {% for task in pending_tasks[:5] %}
+                                    <div class="task-item mb-2 p-2 border rounded">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <span class="badge bg-{{ 'danger' if task.priority == 'urgent' else 'warning' if task.priority == 'high' else 'secondary' if task.priority == 'low' else 'info' }}">
+                                                    {{ task.priority }}
+                                                </span>
+                                                <span class="ms-2">{{ task.title }}</span>
+                                            </div>
+                                        </div>
+                                        {% if task.due_date %}
+                                        <small class="text-muted">截止: {{ task.due_date.strftime('%m-%d') }}</small>
+                                        {% endif %}
+                                    </div>
+                                    {% else %}
+                                    <p class="text-center text-muted small">暂无待办任务</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-primary">
+                                <div class="card-header bg-primary text-white py-2">
+                                    <i class="bi bi-play-circle"></i> 进行中 ({{ in_progress_tasks|length }})
+                                </div>
+                                <div class="card-body p-2" style="max-height: 200px; overflow-y: auto;">
+                                    {% for task in in_progress_tasks[:5] %}
+                                    <div class="task-item mb-2 p-2 border rounded">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <span class="badge bg-{{ 'danger' if task.priority == 'urgent' else 'warning' if task.priority == 'high' else 'secondary' if task.priority == 'low' else 'info' }}">
+                                                    {{ task.priority }}
+                                                </span>
+                                                <span class="ms-2">{{ task.title }}</span>
+                                            </div>
+                                        </div>
+                                        {% if task.due_date %}
+                                        <small class="text-muted">截止: {{ task.due_date.strftime('%m-%d') }}</small>
+                                        {% endif %}
+                                    </div>
+                                    {% else %}
+                                    <p class="text-center text-muted small">暂无进行中任务</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-check-circle display-4 text-success"></i>
+                        <p class="text-muted mt-3">太棒了！您今天没有待办任务</p>
+                        <a href="{{ url_for('tasks.index') }}" class="btn btn-outline-primary">
+                            <i class="bi bi-plus-circle"></i> 添加新任务
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 趋势图 -->
+        <div class="col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> 最近7天平衡指数趋势
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="balanceChart" style="height: 250px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 加载建议
+    function loadRecommendations() {
+        fetch('/api/recommendations')
+            .then(response => response.json())
+            .then(data => {
+                const container = document.getElementById('recommendations-container');
+                if (data.recommendations.length > 0) {
+                    let html = '<div class="row">';
+                    data.recommendations.forEach((rec, index) => {
+                        const alertClass = rec.type === 'warning' ? 'alert-warning' : 'alert-info';
+                        const icon = rec.type === 'warning' ? 'bi-exclamation-triangle' : 'bi-info-circle';
+                        
+                        html += `
+                            <div class="col-lg-6 mb-3">
+                                <div class="alert ${alertClass} fade show" role="alert">
+                                    <div class="d-flex">
+                                        <i class="bi ${icon} me-3" style="font-size: 1.5rem;"></i>
+                                        <div>
+                                            <h6 class="alert-heading mb-1">${rec.title}</h6>
+                                            <p class="mb-0 small">${rec.message}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div>';
+                    container.innerHTML = html;
+                } else {
+                    container.innerHTML = `
+                        <div class="text-center">
+                            <i class="bi bi-hand-thumbs-up display-4 text-success"></i>
+                            <p class="text-muted mt-2">您目前状态良好，继续保持！</p>
+                        </div>
+                    `;
+                }
+            });
+    }
+    
+    // 渲染平衡指数趋势图
+    function renderBalanceChart() {
+        const ctx = document.getElementById('balanceChart').getContext('2d');
+        const labels = {{ last_7_days|map(attribute='date')|list|tojson }};
+        const scores = {{ last_7_days|map(attribute='score')|list|tojson }};
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '平衡指数',
+                    data: scores,
+                    borderColor: '#0d6efd',
+                    backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 5,
+                    pointHoverRadius: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        min: 0,
+                        max: 100,
+                        ticks: {
+                            callback: function(value) {
+                                return value + '分';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    
+    // 页面加载完成后执行
+    document.addEventListener('DOMContentLoaded', function() {
+        loadRecommendations();
+        renderBalanceChart();
+    });
+</script>
+{% endblock %}
