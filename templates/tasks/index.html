@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}任务看板 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-0">
+                <i class="bi bi-kanban"></i> 任务看板
+            </h1>
+            <p class="text-muted">管理您的任务，提高工作效率</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+                <i class="bi bi-plus-circle"></i> 添加新任务
+            </button>
+        </div>
+    </div>
+    
+    <!-- 任务统计 -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="h1 mb-0">{{ total_tasks }}</div>
+                            <div class="small">总任务数</div>
+                        </div>
+                        <i class="bi bi-clipboard-check display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="h1 mb-0">{{ todo_tasks|length + in_progress_tasks|length }}</div>
+                            <div class="small">待完成</div>
+                        </div>
+                        <i class="bi bi-hourglass-split display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="h1 mb-0">{{ completed_tasks }}</div>
+                            <div class="small">已完成</div>
+                        </div>
+                        <i class="bi bi-check-circle display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-danger text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="h1 mb-0">{{ overdue_tasks }}</div>
+                            <div class="small">已逾期</div>
+                        </div>
+                        <i class="bi bi-exclamation-triangle display-4 opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Kanban看板 -->
+    <div class="row">
+        <!-- 待办任务 -->
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <span class="badge bg-secondary">{{ todo_tasks|length }}</span>
+                            待办
+                        </h5>
+                        <i class="bi bi-clipboard text-secondary"></i>
+                    </div>
+                </div>
+                <div class="card-body task-column" style="min-height: 400px;">
+                    {% for task in todo_tasks %}
+                    <div class="card task-card mb-3 border-{{ 'danger' if task.priority == 'urgent' else 'warning' if task.priority == 'high' else 'info' if task.priority == 'medium' else 'secondary' }}"
+                         data-task-id="{{ task.id }}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge bg-{{ 'danger' if task.priority == 'urgent' else 'warning' if task.priority == 'high' else 'info' if task.priority == 'medium' else 'secondary' }}">
+                                    {% if task.priority == 'urgent' %}紧急{% elif task.priority == 'high' %}高{% elif task.priority == 'low' %}低{% else %}中{% endif %}
+                                </span>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li>
+                                            <button class="dropdown-item" onclick="updateTaskStatus({{ task.id }}, 'in_progress')">
+                                                <i class="bi bi-play-circle"></i> 开始处理
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item" onclick="updateTaskStatus({{ task.id }}, 'done')">
+                                                <i class="bi bi-check-circle"></i> 标记完成
+                                            </button>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <button class="dropdown-item text-danger" onclick="deleteTask({{ task.id }})">
+                                                <i class="bi bi-trash"></i> 删除
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <h6 class="card-title mb-1">{{ task.title }}</h6>
+                            {% if task.description %}
+                            <p class="card-text small text-muted mb-2">{{ task.description }}</p>
+                            {% endif %}
+                            {% if task.due_date %}
+                            <div class="small text-{{ 'danger' if task.due_date < today else 'secondary' }}">
+                                <i class="bi bi-calendar"></i> 
+                                {{ task.due_date.strftime('%m月%d日') }}
+                                {% if task.due_date < today %}
+                                <span class="text-danger">(已逾期)</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-clipboard-x display-4"></i>
+                        <p class="mt-2">暂无待办任务</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 进行中 -->
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-primary text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <span class="badge bg-white text-primary">{{ in_progress_tasks|length }}</span>
+                            进行中
+                        </h5>
+                        <i class="bi bi-play-circle"></i>
+                    </div>
+                </div>
+                <div class="card-body task-column" style="min-height: 400px;">
+                    {% for task in in_progress_tasks %}
+                    <div class="card task-card mb-3 border-primary" data-task-id="{{ task.id }}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge bg-{{ 'danger' if task.priority == 'urgent' else 'warning' if task.priority == 'high' else 'info' if task.priority == 'medium' else 'secondary' }}">
+                                    {% if task.priority == 'urgent' %}紧急{% elif task.priority == 'high' %}高{% elif task.priority == 'low' %}低{% else %}中{% endif %}
+                                </span>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li>
+                                            <button class="dropdown-item" onclick="updateTaskStatus({{ task.id }}, 'todo')">
+                                                <i class="bi bi-arrow-left-circle"></i> 移回待办
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item" onclick="updateTaskStatus({{ task.id }}, 'done')">
+                                                <i class="bi bi-check-circle"></i> 标记完成
+                                            </button>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <button class="dropdown-item text-danger" onclick="deleteTask({{ task.id }})">
+                                                <i class="bi bi-trash"></i> 删除
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <h6 class="card-title mb-1">{{ task.title }}</h6>
+                            {% if task.description %}
+                            <p class="card-text small text-muted mb-2">{{ task.description }}</p>
+                            {% endif %}
+                            {% if task.due_date %}
+                            <div class="small text-{{ 'danger' if task.due_date < today else 'secondary' }}">
+                                <i class="bi bi-calendar"></i> 
+                                {{ task.due_date.strftime('%m月%d日') }}
+                                {% if task.due_date < today %}
+                                <span class="text-danger">(已逾期)</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-hourglass-split display-4"></i>
+                        <p class="mt-2">暂无进行中任务</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 已完成 -->
+        <div class="col-xl-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-success text-white">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <span class="badge bg-white text-success">{{ done_tasks|length }}</span>
+                            已完成
+                        </h5>
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                </div>
+                <div class="card-body task-column" style="min-height: 400px; max-height: 600px; overflow-y: auto;">
+                    {% for task in done_tasks %}
+                    <div class="card task-card mb-3 border-success opacity-75" data-task-id="{{ task.id }}">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="badge bg-success">已完成</span>
+                                <div class="dropdown">
+                                    <button class="btn btn-sm btn-light" type="button" data-bs-toggle="dropdown">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li>
+                                            <button class="dropdown-item" onclick="updateTaskStatus({{ task.id }}, 'todo')">
+                                                <i class="bi bi-arrow-left-circle"></i> 重新打开
+                                            </button>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <button class="dropdown-item text-danger" onclick="deleteTask({{ task.id }})">
+                                                <i class="bi bi-trash"></i> 删除
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <h6 class="card-title mb-1 text-decoration-line-through">{{ task.title }}</h6>
+                            {% if task.description %}
+                            <p class="card-text small text-muted mb-2">{{ task.description }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-clipboard-check display-4"></i>
+                        <p class="mt-2">暂无已完成任务</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加任务模态框 -->
+<div class="modal fade" id="addTaskModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i> 添加新任务
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('tasks.add') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">任务标题 *</label>
+                        <input type="text" class="form-control" name="title" required placeholder="输入任务标题">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" name="description" rows="3" placeholder="输入任务描述"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">优先级</label>
+                            <select class="form-select" name="priority">
+                                <option value="low">低</option>
+                                <option value="medium" selected>中</option>
+                                <option value="high">高</option>
+                                <option value="urgent">紧急</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">截止日期</label>
+                            <input type="date" class="form-control" name="due_date">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> 添加任务
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 更新任务状态
+    function updateTaskStatus(taskId, status) {
+        fetch('/tasks/' + taskId + '/status', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `status=${status}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('更新失败: ' + data.error);
+            }
+        });
+    }
+    
+    // 删除任务
+    function deleteTask(taskId) {
+        if (confirm('确定要删除这个任务吗？')) {
+            fetch('/tasks/' + taskId + '/delete', {
+                method: 'POST'
+            })
+            .then(response => {
+                if (response.ok) {
+                    location.reload();
+                }
+            });
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}成就系统 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="mb-0">
+                <i class="bi bi-trophy"></i> 成就系统
+            </h1>
+            <p class="text-muted">收集成就，激励自己保持健康的生活习惯</p>
+        </div>
+    </div>
+    
+    <!-- 成就进度 -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0">成就进度</h5>
+                        <span class="badge bg-primary rounded-pill">
+                            {{ unlocked_count }} / {{ total_count }} 已解锁
+                        </span>
+                    </div>
+                    <div class="progress" style="height: 25px;">
+                        <div class="progress-bar bg-gradient-success" 
+                             style="width: {{ progress }}%"
+                             role="progressbar">
+                            {{ progress|round(1) }}%
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 已解锁成就 -->
+    {% if unlocked %}
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-check-circle"></i> 已解锁成就
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for achievement in unlocked %}
+                        <div class="col-xl-3 col-lg-4 col-md-6 mb-4">
+                            <div class="card achievement-card unlocked h-100">
+                                <div class="card-body text-center">
+                                    <div class="achievement-icon unlocked mb-3">
+                                        <span class="display-4">{{ achievement.icon }}</span>
+                                    </div>
+                                    <h5 class="card-title text-success">{{ achievement.name }}</h5>
+                                    <p class="card-text small text-muted">{{ achievement.description }}</p>
+                                </div>
+                                <div class="card-footer bg-transparent border-top-0 text-center">
+                                    <small class="text-success">
+                                        <i class="bi bi-check-circle"></i> 已解锁
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- 待解锁成就 -->
+    {% if locked %}
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-lock"></i> 待解锁成就
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for achievement in locked %}
+                        <div class="col-xl-3 col-lg-4 col-md-6 mb-4">
+                            <div class="card achievement-card locked h-100">
+                                <div class="card-body text-center">
+                                    <div class="achievement-icon locked mb-3">
+                                        <span class="display-4">{{ achievement.icon }}</span>
+                                    </div>
+                                    <h5 class="card-title text-muted">{{ achievement.name }}</h5>
+                                    <p class="card-text small text-muted">{{ achievement.description }}</p>
+                                </div>
+                                <div class="card-footer bg-transparent border-top-0 text-center">
+                                    <small class="text-muted">
+                                        <i class="bi bi-lock"></i> 继续努力
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- 成就说明 -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-info-circle"></i> 成就说明
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="bi bi-activity text-primary"></i> 健康类成就</h6>
+                            <ul class="list-unstyled small">
+                                <li><strong>起步者</strong>: 记录第一条健康日志</li>
+                                <li><strong>坚持一周</strong>: 连续7天记录健康数据</li>
+                                <li><strong>步数大师</strong>: 单日步数超过10000步</li>
+                                <li><strong>饮水达人</strong>: 单日饮水量达到2000ml</li>
+                                <li><strong>睡眠冠军</strong>: 连续3天睡眠达到8小时</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="bi bi-kanban text-info"></i> 任务与情绪类成就</h6>
+                            <ul class="list-unstyled small">
+                                <li><strong>任务达人</strong>: 完成10个任务</li>
+                                <li><strong>情绪观察者</strong>: 记录30天情绪数据</li>
+                                <li><strong>平衡大师</strong>: 生活平衡指数连续7天超过80分</li>
+                            </ul>
+                            
+                            <div class="alert alert-info mt-3">
+                                <strong>提示：</strong> 定期记录健康数据、完成任务、保持良好的生活习惯，就能解锁更多成就！
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.achievement-card {
+    transition: transform 0.3s, box-shadow 0.3s;
+    border: 2px solid transparent;
+}
+
+.achievement-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
+
+.achievement-card.unlocked {
+    border-color: #198754;
+    background: linear-gradient(135deg, rgba(25, 135, 84, 0.05) 0%, rgba(255, 255, 255, 0.95) 100%);
+}
+
+.achievement-card.locked {
+    border-color: #dee2e6;
+    opacity: 0.7;
+}
+
+.achievement-icon {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+.achievement-icon.unlocked {
+    background: linear-gradient(135deg, #198754, #20c997);
+    box-shadow: 0 5px 15px rgba(25, 135, 84, 0.3);
+}
+
+.achievement-icon.locked {
+    background: linear-gradient(135deg, #6c757d, #adb5bd);
+    filter: grayscale(100%);
+}
+
+.achievement-icon.unlocked span {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.achievement-icon.locked span {
+    opacity: 0.5;
+}
+</style>
+{% endblock %}
