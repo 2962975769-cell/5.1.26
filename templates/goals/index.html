@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}目标管理 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-0">
+                <i class="bi bi-target"></i> 目标管理
+            </h1>
+            <p class="text-muted">设定目标，追踪进度，达成成就</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addGoalModal">
+                <i class="bi bi-plus-circle"></i> 新建目标
+            </button>
+        </div>
+    </div>
+    
+    <!-- 目标统计 -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-target display-4 text-primary mb-2"></i>
+                    <div class="h1 mb-0">{{ active_goals|length + achieved_goals|length }}</div>
+                    <div class="text-muted small">总目标数</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-hourglass-split display-4 text-warning mb-2"></i>
+                    <div class="h1 mb-0">{{ active_goals|length }}</div>
+                    <div class="text-muted small">进行中</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-trophy display-4 text-success mb-2"></i>
+                    <div class="h1 mb-0">{{ achieved_goals|length }}</div>
+                    <div class="text-muted small">已达成</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 进行中的目标 -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-hourglass-split"></i> 进行中的目标
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if active_goals %}
+                    <div class="row">
+                        {% for goal in active_goals %}
+                        <div class="col-xl-4 col-lg-6 mb-4">
+                            <div class="card h-100 border-{{ 'danger' if goal.deadline and goal.deadline < today else 'primary' }}">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <span class="badge bg-{{ 'primary' if goal.category == 'steps' else 'info' if goal.category == 'water' else 'purple' if goal.category == 'sleep' else 'warning' if goal.category == 'task' else 'success' if goal.category == 'emotion' else 'secondary' }}">
+                                        {% if goal.category == 'steps' %}步数{% elif goal.category == 'water' %}饮水{% elif goal.category == 'sleep' %}睡眠{% elif goal.category == 'task' %}任务{% elif goal.category == 'emotion' %}情绪{% else %}其他{% endif %}
+                                    </span>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light" type="button" data-bs-toggle="dropdown">
+                                            <i class="bi bi-three-dots"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li>
+                                                <button class="dropdown-item" onclick="updateGoalProgress({{ goal.id }}, 1)">
+                                                    <i class="bi bi-plus-circle"></i> 增加进度
+                                                </button>
+                                            </li>
+                                            <li>
+                                                <button class="dropdown-item" onclick="updateGoalProgress({{ goal.id }}, -1)">
+                                                    <i class="bi bi-dash-circle"></i> 减少进度
+                                                </button>
+                                            </li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <button class="dropdown-item text-danger" onclick="deleteGoal({{ goal.id }})">
+                                                    <i class="bi bi-trash"></i> 删除目标
+                                                </button>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <h5 class="card-title">{{ goal.name }}</h5>
+                                    
+                                    <!-- 进度条 -->
+                                    {% set progress = (goal.current_value / goal.target_value * 100) if goal.target_value > 0 else 0 %}
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between small text-muted mb-1">
+                                            <span>进度</span>
+                                            <span>{{ progress|round(1) }}%</span>
+                                        </div>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar bg-{{ 'success' if progress >= 100 else 'primary' }}" 
+                                                 style="width: {{ progress }}%"
+                                                 role="progressbar">
+                                                {{ progress|round(1) }}%
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between small mt-1">
+                                            <span class="text-muted">
+                                                {{ goal.current_value }} {{ goal.unit }}
+                                            </span>
+                                            <span class="text-muted">
+                                                目标: {{ goal.target_value }} {{ goal.unit }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 快速调整 -->
+                                    <div class="btn-group w-100 mb-2">
+                                        <button class="btn btn-outline-secondary" onclick="updateGoalProgress({{ goal.id }}, {{ goal.target_value * 0.1 }})">+10%</button>
+                                        <button class="btn btn-outline-secondary" onclick="updateGoalProgress({{ goal.id }}, {{ goal.target_value * 0.25 }})">+25%</button>
+                                        <button class="btn btn-outline-success" onclick="updateGoalProgress({{ goal.id }}, {{ goal.target_value }})">完成</button>
+                                    </div>
+                                    
+                                    {% if goal.deadline %}
+                                    <div class="small text-{{ 'danger' if goal.deadline < today else 'muted' }}">
+                                        <i class="bi bi-calendar"></i> 
+                                        截止日期: {{ goal.deadline.strftime('%Y-%m-%d') }}
+                                        {% if goal.deadline < today %}
+                                        <span class="text-danger">(已逾期)</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-target display-4 text-muted"></i>
+                        <p class="text-muted mt-3">暂无进行中的目标</p>
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addGoalModal">
+                            <i class="bi bi-plus-circle"></i> 创建第一个目标
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 已达成的目标 -->
+    {% if achieved_goals %}
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-trophy"></i> 已达成的目标
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>目标名称</th>
+                                    <th>分类</th>
+                                    <th>目标值</th>
+                                    <th>达成日期</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for goal in achieved_goals %}
+                                <tr>
+                                    <td>
+                                        <i class="bi bi-check-circle text-success"></i>
+                                        {{ goal.name }}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            {% if goal.category == 'steps' %}步数{% elif goal.category == 'water' %}饮水{% elif goal.category == 'sleep' %}睡眠{% elif goal.category == 'task' %}任务{% elif goal.category == 'emotion' %}情绪{% else %}其他{% endif %}
+                                        </span>
+                                    </td>
+                                    <td>{{ goal.target_value }} {{ goal.unit }}</td>
+                                    <td>{{ goal.achieved_at.strftime('%Y-%m-%d') if goal.achieved_at else '-' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 添加目标模态框 -->
+<div class="modal fade" id="addGoalModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-plus-circle"></i> 新建目标
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('goals.add') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">目标名称 *</label>
+                        <input type="text" class="form-control" name="name" required placeholder="例如：每周运动3次">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">分类</label>
+                            <select class="form-select" name="category">
+                                <option value="steps">步数</option>
+                                <option value="water">饮水</option>
+                                <option value="sleep">睡眠</option>
+                                <option value="task">任务</option>
+                                <option value="emotion">情绪</option>
+                                <option value="other">其他</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">单位</label>
+                            <input type="text" class="form-control" name="unit" placeholder="如：次、天、分钟">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">目标值 *</label>
+                            <input type="number" class="form-control" name="target_value" required step="0.1" placeholder="输入目标数值">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">截止日期</label>
+                            <input type="date" class="form-control" name="deadline">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-circle"></i> 创建目标
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 更新目标进度
+    function updateGoalProgress(goalId, increment) {
+        fetch('/goals/' + goalId + '/progress', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `increment=${increment}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (data.achieved) {
+                    alert('恭喜！目标已达成！');
+                }
+                location.reload();
+            } else {
+                alert('更新失败: ' + data.error);
+            }
+        });
+    }
+    
+    // 删除目标
+    function deleteGoal(goalId) {
+        if (confirm('确定要删除这个目标吗？')) {
+            fetch('/goals/' + goalId + '/delete', {
+                method: 'POST'
+            })
+            .then(response => {
+                if (response.ok) {
+                    location.reload();
+                }
+            });
+        }
+    }
+</script>
+{% endblock %}

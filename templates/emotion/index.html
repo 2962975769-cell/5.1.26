@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block title %}情绪追踪 - 平衡生活驾驶舱{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <h1 class="mb-0">
+                <i class="bi bi-emoji-smile"></i> 情绪追踪
+            </h1>
+            <p class="text-muted">记录您的心情、精力和压力水平</p>
+        </div>
+    </div>
+    
+    <!-- 今日情绪记录 -->
+    <div class="row mb-4">
+        <div class="col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header bg-gradient-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-calendar-day"></i> 今日情绪记录
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('emotion.log') }}">
+                        <!-- 心情选择 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-emoji-smile"></i> 今天心情如何？
+                            </label>
+                            <div class="mood-selector d-flex justify-content-between">
+                                {% for i in range(1, 6) %}
+                                <label class="mood-option text-center">
+                                    <input type="radio" name="mood" value="{{ i }}" 
+                                           {% if today_emotion and today_emotion.mood == i %}checked{% endif %}
+                                           {% if not today_emotion and i == 3 %}checked{% endif %}
+                                           class="d-none">
+                                    <div class="mood-emoji">
+                                        {% if i == 1 %}
+                                        <i class="bi bi-emoji-frown text-danger"></i>
+                                        {% elif i == 2 %}
+                                        <i class="bi bi-emoji-neutral text-secondary"></i>
+                                        {% elif i == 3 %}
+                                        <i class="bi bi-emoji-smile text-warning"></i>
+                                        {% elif i == 4 %}
+                                        <i class="bi bi-emoji-grin text-success"></i>
+                                        {% else %}
+                                        <i class="bi bi-emoji-heart-eyes text-primary"></i>
+                                        {% endif %}
+                                    </div>
+                                    <div class="small text-muted">
+                                        {% if i == 1 %}很差{% elif i == 2 %}不好{% elif i == 3 %}一般{% elif i == 4 %}好{% else %}很好{% endif %}
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        
+                        <!-- 精力水平 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-lightning-charge"></i> 精力水平
+                            </label>
+                            <div class="energy-selector">
+                                {% for i in range(1, 6) %}
+                                <label class="energy-option">
+                                    <input type="radio" name="energy" value="{{ i }}" 
+                                           {% if today_emotion and today_emotion.energy == i %}checked{% endif %}
+                                           {% if not today_emotion and i == 3 %}checked{% endif %}
+                                           class="d-none">
+                                    <div class="energy-icon">
+                                        <i class="bi bi-lightning-charge"></i>
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="d-flex justify-content-between text-muted small mt-2">
+                                <span>非常疲惫</span>
+                                <span>精力充沛</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 压力水平 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-exclamation-circle"></i> 压力水平
+                            </label>
+                            <div class="stress-selector">
+                                {% for i in range(1, 6) %}
+                                <label class="stress-option">
+                                    <input type="radio" name="stress" value="{{ i }}" 
+                                           {% if today_emotion and today_emotion.stress == i %}checked{% endif %}
+                                           {% if not today_emotion and i == 2 %}checked{% endif %}
+                                           class="d-none">
+                                    <div class="stress-icon">
+                                        <i class="bi bi-exclamation-circle"></i>
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                            <div class="d-flex justify-content-between text-muted small mt-2">
+                                <span>完全放松</span>
+                                <span>压力很大</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 备注 -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-pencil"></i> 备注 (可选)
+                            </label>
+                            <textarea class="form-control" name="note" rows="3" 
+                                      placeholder="记录今天发生的特别的事情...">{{ today_emotion.note if today_emotion else '' }}</textarea>
+                        </div>
+                        
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="bi bi-check-circle"></i> 保存情绪记录
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 情绪统计 -->
+        <div class="col-xl-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> 情绪趋势 (最近30天)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="emotionTrendChart" style="height: 300px;"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 情绪统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-emoji-smile display-4 text-success mb-2"></i>
+                    <div class="h3 mb-0" id="avg-mood">--</div>
+                    <div class="text-muted small">平均心情</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-lightning-charge display-4 text-warning mb-2"></i>
+                    <div class="h3 mb-0" id="avg-energy">--</div>
+                    <div class="text-muted small">平均精力</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body text-center">
+                    <i class="bi bi-exclamation-circle display-4 text-danger mb-2"></i>
+                    <div class="h3 mb-0" id="avg-stress">--</div>
+                    <div class="text-muted small">平均压力</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 情绪历史记录 -->
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-clock-history"></i> 最近情绪记录
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>心情</th>
+                                    <th>精力</th>
+                                    <th>压力</th>
+                                    <th>备注</th>
+                                </tr>
+                            </thead>
+                            <tbody id="emotion-history">
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.mood-selector {
+    display: flex;
+    justify-content: space-between;
+}
+
+.mood-option {
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.mood-option:hover {
+    transform: scale(1.1);
+}
+
+.mood-option input:checked + .mood-emoji {
+    transform: scale(1.2);
+    border: 3px solid #198754;
+    border-radius: 50%;
+    padding: 5px;
+}
+
+.mood-emoji {
+    font-size: 2.5rem;
+    transition: transform 0.2s;
+}
+
+.energy-selector, .stress-selector {
+    display: flex;
+    gap: 10px;
+}
+
+.energy-option, .stress-option {
+    flex: 1;
+    text-align: center;
+    cursor: pointer;
+}
+
+.energy-icon, .stress-icon {
+    font-size: 2rem;
+    padding: 10px;
+    border: 2px solid #dee2e6;
+    border-radius: 10px;
+    transition: all 0.2s;
+}
+
+.energy-option input:checked + .energy-icon {
+    background-color: #ffc107;
+    color: white;
+    border-color: #ffc107;
+}
+
+.stress-option input:checked + .stress-icon {
+    background-color: #dc3545;
+    color: white;
+    border-color: #dc3545;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // 获取情绪统计数据
+    function loadEmotionStats() {
+        fetch('/emotion/api/stats')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('avg-mood').textContent = data.avg_mood;
+                document.getElementById('avg-energy').textContent = data.avg_energy;
+                document.getElementById('avg-stress').textContent = data.avg_stress;
+            });
+    }
+    
+    // 获取情绪历史记录
+    function loadEmotionHistory() {
+        fetch('/emotion/api/history?days=14')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('emotion-history');
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">暂无情绪记录</td></tr>';
+                    return;
+                }
+                
+                let html = '';
+                data.reverse().forEach(emotion => {
+                    const moodEmoji = emotion.mood >= 4 ? '😊' : emotion.mood >= 3 ? '🙂' : emotion.mood >= 2 ? '😐' : '😔';
+                    const energyHtml = '⚡'.repeat(emotion.energy);
+                    const stressHtml = '❗'.repeat(emotion.stress);
+                    
+                    html += `
+                        <tr>
+                            <td>${emotion.date}</td>
+                            <td>${moodEmoji} (${emotion.mood}/5)</td>
+                            <td>${energyHtml || '-'}</td>
+                            <td>${stressHtml || '-'}</td>
+                            <td>${emotion.note || '-'}</td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            });
+    }
+    
+    // 渲染情绪趋势图
+    function renderEmotionTrendChart() {
+        const ctx = document.getElementById('emotionTrendChart').getContext('2d');
+        
+        fetch('/emotion/api/history?days=30')
+            .then(response => response.json())
+            .then(data => {
+                const labels = data.map(e => e.date);
+                const moodData = data.map(e => e.mood);
+                const energyData = data.map(e => e.energy);
+                const stressData = data.map(e => e.stress);
+                
+                new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: '心情',
+                                data: moodData,
+                                borderColor: '#198754',
+                                backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: '精力',
+                                data: energyData,
+                                borderColor: '#ffc107',
+                                backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                                tension: 0.4
+                            },
+                            {
+                                label: '压力',
+                                data: stressData,
+                                borderColor: '#dc3545',
+                                backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                                tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                min: 0,
+                                max: 6,
+                                ticks: {
+                                    stepSize: 1,
+                                    callback: function(value) {
+                                        const labels = ['', '很差', '不好', '一般', '好', '很好'];
+                                        return labels[value] || value;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+    }
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        loadEmotionStats();
+        loadEmotionHistory();
+        renderEmotionTrendChart();
+    });
+</script>
+{% endblock %}
